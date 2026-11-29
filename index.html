@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rock Paper Scissors</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #151b33;
+    --text: #e5e7eb;
+    --muted: #9ca3af;
+    --c1: #22d3ee;
+    --c2: #f472b6;
+    --win: #facc15;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #111a3a, #2a1245);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 20px 14px;
+  }
+  main { width: 100%; max-width: 820px; display: flex; flex-direction: column; gap: 18px; }
+  h1 { margin: 0; text-align: center; font-size: 28px; }
+  .modes { display: flex; justify-content: center; gap: 8px; }
+  button {
+    font: inherit;
+    border: 0;
+    cursor: pointer;
+    color: var(--text);
+  }
+  button:focus-visible { outline: 3px solid var(--win); outline-offset: 2px; }
+  .mode {
+    padding: 8px 18px;
+    border-radius: 999px;
+    background: var(--panel);
+    font-weight: 600;
+  }
+  .mode.active { background: linear-gradient(90deg, var(--c1), var(--c2)); color: #0b1020; }
+
+  .score {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 12px;
+    text-align: center;
+    align-items: center;
+  }
+  .score .box { background: var(--panel); border-radius: 14px; padding: 10px; }
+  .score .num { font-size: 40px; font-weight: 700; line-height: 1.1; }
+  .score .lbl { font-size: 14px; color: var(--muted); }
+  .s1 .num { color: var(--c1); }
+  .s2 .num { color: var(--c2); }
+  .draws { padding: 0 14px; }
+  .draws .num { font-size: 26px; font-weight: 700; }
+
+  .arena { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 560px) { .arena { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel);
+    border-radius: 18px;
+    padding: 16px;
+    border: 3px solid transparent;
+    min-height: 250px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .panel.p1 h2 { color: var(--c1); }
+  .panel.p2 h2 { color: var(--c2); }
+  .panel h2 { margin: 0; font-size: 20px; }
+  .panel.winner { border-color: var(--win); box-shadow: 0 0 28px rgba(250, 204, 21, .45); }
+  .panel.loser { opacity: .6; }
+
+  .choices { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .choice {
+    width: 88px;
+    padding: 12px 6px;
+    border-radius: 14px;
+    background: #222a4d;
+    font-size: 38px;
+    line-height: 1;
+    transition: transform .1s, background .1s;
+  }
+  .choice:hover { background: #2e3866; transform: translateY(-3px); }
+  .choice small { display: block; font-size: 13px; margin-top: 8px; color: var(--muted); }
+  .choice kbd {
+    background: #11162e;
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-family: inherit;
+  }
+  .big { font-size: 84px; line-height: 1; margin-top: 12px; }
+  .status { color: var(--muted); font-size: 16px; text-align: center; margin-top: 8px; }
+  .locked { font-size: 20px; margin-top: 36px; color: var(--muted); text-align: center; }
+
+  .result { text-align: center; min-height: 92px; }
+  .result .msg { font-size: 30px; font-weight: 700; margin-bottom: 10px; }
+  .next, .reset {
+    padding: 11px 22px;
+    border-radius: 10px;
+    font-weight: 600;
+  }
+  .next { background: linear-gradient(90deg, var(--c1), var(--c2)); color: #0b1020; }
+  .reset { background: transparent; border: 1px solid #3b4470; margin-left: 8px; }
+  .hint { text-align: center; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Rock Paper Scissors</h1>
+
+  <div class="modes">
+    <button class="mode" id="modeTwo">2 Players</button>
+    <button class="mode" id="modeCpu">vs Computer</button>
+  </div>
+
+  <div class="score">
+    <div class="box s1"><div class="num" id="sc1">0</div><div class="lbl">Player 1</div></div>
+    <div class="draws"><div class="num" id="scD">0</div><div class="lbl">Draws</div></div>
+    <div class="box s2"><div class="num" id="sc2">0</div><div class="lbl" id="lbl2">Player 2</div></div>
+  </div>
+
+  <div class="arena" id="arena"></div>
+
+  <div class="result" id="result"></div>
+  <div class="hint" id="hint"></div>
+</main>
+
+<script>
+  const CHOICES = [
+    { id: "rock",     icon: "✊", label: "Rock",     k1: "a", k2: "j" },
+    { id: "paper",    icon: "✋", label: "Paper",    k1: "s", k2: "k" },
+    { id: "scissors", icon: "✌️", label: "Scissors", k1: "d", k2: "l" },
+  ];
+  const BEATS = { rock: "scissors", scissors: "paper", paper: "rock" };
+
+  let mode = "two";              // "two" or "cpu"
+  let phase = "picking";         // "picking" or "reveal"
+  let picks = { 1: null, 2: null };
+  let winner = 0;                // 0 = draw, 1, 2
+  const score = { 1: 0, 2: 0, draw: 0 };
+
+  const $ = (id) => document.getElementById(id);
+  const find = (id) => CHOICES.find((c) => c.id === id);
+
+  function playerName(p) { return p === 2 && mode === "cpu" ? "Computer" : "Player " + p; }
+
+  function pick(player, id) {
+    if (phase !== "picking" || picks[player]) return;
+    if (mode === "cpu" && player === 2) return;
+    picks[player] = id;
+    if (mode === "cpu") picks[2] = CHOICES[Math.floor(Math.random() * 3)].id;
+    if (picks[1] && picks[2]) reveal();
+    render();
+  }
+
+  function reveal() {
+    phase = "reveal";
+    if (picks[1] === picks[2]) { winner = 0; score.draw++; }
+    else if (BEATS[picks[1]] === picks[2]) { winner = 1; score[1]++; }
+    else { winner = 2; score[2]++; }
+  }
+
+  function nextRound() {
+    picks = { 1: null, 2: null };
+    phase = "picking";
+    winner = 0;
+    render();
+  }
+
+  function resetAll() {
+    score[1] = score[2] = score.draw = 0;
+    nextRound();
+  }
+
+  function setMode(m) {
+    mode = m;
+    resetAll();
+  }
+
+  function panelHTML(p) {
+    const cls = ["panel", "p" + p];
+    if (phase === "reveal" && winner !== 0) cls.push(winner === p ? "winner" : "loser");
+    let body = "";
+
+    if (phase === "reveal") {
+      const c = find(picks[p]);
+      body = `<div class="big">${c.icon}</div><div class="status">${c.label}</div>`;
+    } else if (mode === "cpu" && p === 2) {
+      body = `<div class="locked">🤖<br>Waiting for you</div>`;
+    } else if (picks[p]) {
+      body = `<div class="locked">🔒<br>Locked in</div>`;
+    } else {
+      body = `<div class="choices">` + CHOICES.map((c) => {
+        const key = (p === 1 ? c.k1 : c.k2).toUpperCase();
+        return `<button class="choice" data-player="${p}" data-choice="${c.id}" aria-label="${c.label}">
+                  ${c.icon}<small>${c.label}<br><kbd>${key}</kbd></small></button>`;
+      }).join("") + `</div>`;
+    }
+    return `<section class="${cls.join(" ")}"><h2>${playerName(p)}</h2>${body}</section>`;
+  }
+
+  function render() {
+    $("modeTwo").classList.toggle("active", mode === "two");
+    $("modeCpu").classList.toggle("active", mode === "cpu");
+    $("lbl2").textContent = playerName(2);
+    $("sc1").textContent = score[1];
+    $("sc2").textContent = score[2];
+    $("scD").textContent = score.draw;
+    $("arena").innerHTML = panelHTML(1) + panelHTML(2);
+
+    if (phase === "reveal") {
+      const msg = winner === 0 ? "It's a draw" : playerName(winner) + " wins this round";
+      $("result").innerHTML = `<div class="msg">${msg}</div>
+        <button class="next" id="next">Next round</button>
+        <button class="reset" id="reset">Reset scores</button>`;
+      $("next").onclick = nextRound;
+      $("reset").onclick = resetAll;
+      $("hint").textContent = "Press Space for the next round";
+    } else {
+      $("result").innerHTML = "";
+      $("hint").textContent = mode === "two"
+        ? "Pick in secret: choices stay hidden until both players are locked in."
+        : "Pick rock, paper or scissors. Keys: A, S, D.";
+    }
+  }
+
+  $("arena").addEventListener("click", (e) => {
+    const btn = e.target.closest(".choice");
+    if (btn) pick(Number(btn.dataset.player), btn.dataset.choice);
+  });
+  $("modeTwo").onclick = () => setMode("two");
+  $("modeCpu").onclick = () => setMode("cpu");
+
+  document.addEventListener("keydown", (e) => {
+    if (e.repeat) return;
+    if (e.code === "Space" || e.key === "Enter") {
+      if (phase === "reveal") { e.preventDefault(); nextRound(); }
+      return;
+    }
+    const k = e.key.toLowerCase();
+    const c1 = CHOICES.find((c) => c.k1 === k);
+    const c2 = CHOICES.find((c) => c.k2 === k);
+    if (c1) pick(1, c1.id);
+    if (c2) pick(2, c2.id);
+  });
+
+  render();
+</script>
+</body>
+</html>
